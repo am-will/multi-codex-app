@@ -12,7 +12,7 @@ https://github.com/user-attachments/assets/de21fbea-44f5-4a70-a849-11caee7e6e9d
 - **Names and colors you choose.** Five icon colors make each one easy to spot in the Dock, Spotlight, and Raycast.
 - **Plugins per account.** Connect Gmail, GitHub, Figma, and more in one app without touching the others. You can connect the same plugin in several apps, each with its own login.
 - **Everything runs at once.** Open as many as you need, side by side.
-- **Shared chats and memories, if you want them.** Let some or all of your apps see the same chats and memories, and turn it off any time.
+- **Optional chat and memory sharing on `main`.** See [which versions support sharing](#sharing-chats-and-memories).
 - **A one-line install.** A short setup wizard handles the rest.
 
 <p align="center"><img src="docs/icons.png" alt="The five icon colors: white, yellow, blue, purple, and teal" width="640"></p>
@@ -38,7 +38,7 @@ You don't need Node, Go, Swift, or Xcode. The installer opens a short setup wiza
 
 When it's done, open each new app and sign in with the account you want it to use. Nothing is copied between accounts.
 
-Run `multi-codex-app wizard` any time to come back. You can redo the full setup, edit one profile's name or color, add and remove a single profile, or [share chats and memories](#sharing-chats-and-memories).
+Run `multi-codex-app wizard` any time to come back. You can redo the full setup, edit one profile's name or color, or add or remove a profile. The wizard on `main` also offers [chat and memory sharing](#sharing-chats-and-memories).
 
 <details>
 <summary><b>Other ways to install</b> (skip the wizard, Windows, Linux)</summary>
@@ -92,6 +92,9 @@ The plugin is added to that app only. To use the same plugin in another app, con
 On macOS, the menu-bar helper also lists all your profiles and can show a preview of the chooser.
 
 ## Sharing chats and memories
+
+> [!NOTE]
+> Sharing is available in the source on `main`. The standard installers and `multi-codex-app update` currently use [v0.2.1](https://github.com/am-will/multi-codex-app/releases/tag/v0.2.1), which predates the `share` command and the wizard's sharing option.
 
 Each app starts with its own chats and memories. If you want an app to see the same chats and memories as another one, turn sharing on for it. You can turn it off again whenever you like.
 
