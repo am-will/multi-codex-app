@@ -78,6 +78,9 @@ func installIntegration(root string, c *Config, dock bool, onlyIDs ...string) er
 		if e := extractAsset("windows/integrate.ps1", filepath.Join(root, "integrate.ps1"), 0600); e != nil {
 			return e
 		}
+		if e := extractAsset("windows/taskbar.ps1", filepath.Join(root, "taskbar.ps1"), 0600); e != nil {
+			return e
+		}
 		subset := *c
 		subset.Profiles = nil
 		for _, p := range c.Profiles {
@@ -239,10 +242,11 @@ func doctor() error {
 		return e
 	}
 	fmt.Printf("multi-codex-app %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
-	if e = checkApp(c.AppPath); e != nil {
+	appPath, _, e := desktopApp(c.AppPath)
+	if e != nil {
 		return e
 	}
-	fmt.Println("Desktop app found:", c.AppPath)
+	fmt.Println("Desktop app found:", appPath)
 	fmt.Printf("Profiles: %d\n", len(c.Profiles))
 	for _, p := range c.Profiles {
 		if !isDir(p.CodexHome) {
