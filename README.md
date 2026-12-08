@@ -61,14 +61,14 @@ export PATH="$HOME/.local/bin:$PATH"
 
 **Linux** needs a compatible desktop app already installed, plus `xdg-mime`, Python 3, and Tk (`python3-tk` on Debian and Ubuntu). This tool doesn't download or patch a Linux desktop app.
 
-**Windows (experimental):** download the script, read it, then run it in PowerShell. Point `-App` at the desktop app, not the Codex CLI:
+**Windows (experimental):** download the script, read it, then run it in PowerShell:
 
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/am-will/multi-codex-app/main/install.ps1 -OutFile install-multi-codex.ps1
-.\install-multi-codex.ps1 -Count 3 -App 'C:\path\to\ChatGPT.exe'
+.\install-multi-codex.ps1 -Count 3
 ```
 
-Store-managed installs may need the exact path to the app and a change in Default Apps. Open a new terminal afterwards so the CLI is on your PATH.
+Multi Codex can find the registered Microsoft Store installation. Its additional profiles use their selected colors on the running taskbar buttons. For another installation, pass `-App` with the path to its desktop executable. Open a new terminal afterwards so the CLI is on your PATH.
 
 **Is it safe to run?** The installers check each release's SHA-256 checksum before running it. Releases are not notarized or code-signed, so read [install.sh](install.sh) or [install.ps1](install.ps1) first, or build from source. Don't turn off your system's security settings to run it.
 
@@ -202,7 +202,7 @@ Run `multi-codex-app share` to see what each app shares.
 | | macOS 13+ (Apple silicon and Intel) | Windows (arm64 and x64) | Linux (arm64 and x64) |
 | --- | --- | --- | --- |
 | Profiles and the CLI | Tested | Tested in CI | Tested in CI |
-| Opening each app | Tested | Experimental, not yet verified | Experimental, not yet verified |
+| Opening each app | Tested | Experimental, verified on Windows 11 with Microsoft Store Codex | Experimental, not yet verified |
 | Plugin chooser | Native app, tested | Experimental, not yet verified | Experimental, not yet verified |
 | Launchers | Dock apps | Start menu shortcuts | Desktop entries |
 

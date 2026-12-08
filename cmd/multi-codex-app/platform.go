@@ -39,9 +39,60 @@ func detectApp() (string, error) {
 			return p, nil
 		}
 	}
+	if runtime.GOOS == "windows" {
+		if path, _, err := codexStoreEntry(); err == nil {
+			return path, nil
+		}
+	}
 	return "", errors.New("desktop app not found; install it first, then run setup --app /absolute/path/to/app (Windows: path to desktop .exe)")
 }
+
+// Resolve Store installations at launch time, including configs saved with the
+// Codex.exe activation shim or the path from a previous Store version.
+func desktopApp(path string) (executable, appID string, err error) {
+	if runtime.GOOS == "windows" && isCodexStorePath(path) {
+		return codexStoreEntry()
+	}
+	return path, "", checkAppFile(path)
+}
+
+func isCodexStorePath(path string) bool {
+	appDir := filepath.Dir(path)
+	packageDir := strings.ToLower(filepath.Base(filepath.Dir(appDir)))
+	return strings.EqualFold(filepath.Base(appDir), "app") &&
+		strings.HasPrefix(packageDir, "openai.codex_") && strings.HasSuffix(packageDir, "_2p2nqsd0c76g0")
+}
+
+func codexStoreEntry() (string, string, error) {
+	powershell := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	cmd := exec.Command(powershell, "-NoProfile", "-NonInteractive", "-Command", `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$package = Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1
+if (!$package) { throw 'Codex is not registered for this Windows user.' }
+$entry = (Get-AppxPackageManifest -Package $package).Package.Applications.Application |
+    Where-Object Id -eq 'App' | Select-Object -First 1
+if (!$entry.Executable) { throw 'The Codex desktop entry is missing.' }
+[Console]::WriteLine((Join-Path $package.InstallLocation $entry.Executable))
+[Console]::WriteLine($package.PackageFamilyName + '!' + $entry.Id)
+`)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", "", fmt.Errorf("could not resolve the registered Codex Store desktop app: %w", err)
+	}
+	path, appID, ok := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if !ok || !filepath.IsAbs(strings.TrimSpace(path)) || strings.TrimSpace(appID) == "" {
+		return "", "", errors.New("invalid Codex Store desktop entry")
+	}
+	return filepath.Clean(strings.TrimSpace(path)), strings.TrimSpace(appID), nil
+}
+
 func checkApp(path string) error {
+	_, _, err := desktopApp(path)
+	return err
+}
+
+func checkAppFile(path string) error {
 	s, e := os.Stat(path)
 	if e != nil {
 		return fmt.Errorf("desktop app not found: %s", path)
@@ -65,16 +116,25 @@ func appEnvironment(p Profile) []string {
 	env := []string{}
 	for _, v := range os.Environ() {
 		k, _, _ := strings.Cut(v, "=")
+		if runtime.GOOS == "windows" {
+			k = strings.ToUpper(k)
+		}
 		switch k {
 		case "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH", "CODEX_DESKTOP_RELAUNCH_OPEN_EVENTS":
 			continue
 		}
 		env = append(env, v)
 	}
-	return append(env, "CODEX_HOME="+p.CodexHome)
+	env = append(env, "CODEX_HOME="+p.CodexHome)
+	if runtime.GOOS == "windows" && p.UserDataDir != "" {
+		// Codex chooses Electron's userData path before acquiring its instance lock.
+		env = append(env, "CODEX_ELECTRON_USER_DATA_PATH="+p.UserDataDir)
+	}
+	return env
 }
 func launch(c Config, p Profile, uri string) error {
-	if e := checkApp(c.AppPath); e != nil {
+	appPath, appID, e := desktopApp(c.AppPath)
+	if e != nil {
 		return e
 	}
 	if uri != "" {
@@ -114,13 +174,26 @@ func launch(c Config, p Profile, uri string) error {
 	if uri != "" {
 		args = append(args, uri)
 	}
-	cmd := exec.Command(c.AppPath, args...)
+	cmd := exec.Command(appPath, args...)
+	if appID != "" && p.ID == "1" && p.UserDataDir == "" && uri == "" {
+		home, _ := os.UserHomeDir()
+		if strings.EqualFold(filepath.Clean(p.CodexHome), filepath.Join(home, ".codex")) {
+			// Preserve the existing Store application's identity and default desktop data.
+			explorer := filepath.Join(os.Getenv("SystemRoot"), "explorer.exe")
+			cmd = exec.Command(explorer, `shell:AppsFolder\`+appID)
+		}
+	}
 	cmd.Env = appEnvironment(p)
 	// Callback arguments are never logged, even on launch failures.
 	if e := cmd.Start(); e != nil {
 		return errors.New("could not start the selected desktop profile")
 	}
 	go func() { _ = cmd.Wait() }()
+	if appID != "" && p.UserDataDir != "" {
+		if e := startTaskbarHelper(stateRoot(), c.CLIPath, appPath, p); e != nil {
+			fmt.Fprintln(os.Stderr, "Could not apply the Windows taskbar icon:", e)
+		}
+	}
 	return nil
 }
 func validateURI(raw string) error {

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -65,13 +66,16 @@ func TestNoForeignHomeEnvironmentLeak(t *testing.T) {
 	t.Setenv("CODEX_HOME", "wrong-account")
 	t.Setenv("CODEX_ELECTRON_USER_DATA_PATH", "wrong-profile")
 	t.Setenv("CODEX_DESKTOP_RELAUNCH_OPEN_EVENTS", "old-event")
-	env := appEnvironment(Profile{CodexHome: "intended"})
+	env := appEnvironment(Profile{CodexHome: "intended", UserDataDir: "intended-desktop"})
 	s := strings.Join(env, "\n")
 	if strings.Contains(s, "wrong-account") || strings.Contains(s, "wrong-profile") || strings.Contains(s, "old-event") {
 		t.Fatal("profile environment leaked")
 	}
 	if !strings.Contains(s, "CODEX_HOME=intended") {
 		t.Fatal("intended home missing")
+	}
+	if runtime.GOOS == "windows" && !strings.Contains(s, "CODEX_ELECTRON_USER_DATA_PATH=intended-desktop") {
+		t.Fatal("Windows desktop override missing")
 	}
 }
 func TestAtomicWriteAndSymlinkOwnership(t *testing.T) {
